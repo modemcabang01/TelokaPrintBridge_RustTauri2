@@ -1,7 +1,0 @@
-/target/
-/.idea/
-/.vscode/
-*.log
-config.ini
-.DS_Store
-Thumbs.db
