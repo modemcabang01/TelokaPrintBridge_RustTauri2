@@ -110,3 +110,21 @@ TelokaPrintBridge-Tauri/
 ```
 
 Jika GitHub masih menjalankan workflow lama yang berisi `cargo build --verbose`, buka `.github/workflows` dan nonaktifkan/hapus workflow lama tersebut. Jalankan workflow **Build TelokaPrintBridge Windows x64** yang baru.
+
+
+## Penting: workflow build khusus Windows
+
+Workflow `.github/workflows/build-windows.yml` memakai `runs-on: windows-latest` dan target `x86_64-pc-windows-msvc`.
+Workflow ini tidak membangun aplikasi di Ubuntu/Linux sehingga dependency Linux seperti `glib-2.0` tidak dibutuhkan.
+
+### Jika sebelumnya build memakai Linux
+Pastikan workflow lama di repository dihapus atau dinonaktifkan. Jangan hanya menambahkan workflow baru sambil membiarkan workflow lama berjalan.
+
+Setelah mengganti seluruh isi repository dengan paket ini:
+1. Buka tab **Actions**.
+2. Pilih **TelokaPrintBridge - Build Windows x64**.
+3. Klik **Run workflow**.
+4. Periksa log step **Verify Windows runner**. Harus tertulis `Runner OS: Windows`.
+5. Hasil installer diunduh dari bagian **Artifacts** setelah job berhasil.
+
+Jika log masih menampilkan `x86_64-unknown-linux-gnu` atau error `glib-2.0`, berarti workflow Linux lama yang dijalankan, bukan workflow Windows yang disediakan di paket ini.
