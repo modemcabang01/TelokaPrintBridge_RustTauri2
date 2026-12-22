@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test Client TelokaPrintBridge</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 24px auto; line-height: 1.5; padding: 0 12px; }
+    button { padding: 8px 14px; margin: 0 8px 8px 0; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; }
+    input { padding: 6px; width: 220px; }
+    h3 { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <h2>Test TelokaPrintBridge</h2>
+  <p>Alamat bridge: <input id="url" value="http://127.0.0.1:8085" /></p>
+
+  <h3>Umum</h3>
+  <p>
+    <button onclick="call('GET','/ping')">Ping</button>
+    <button onclick="call('GET','/config')">Cek Config</button>
+    <button onclick="call('GET','/printers')">Daftar Printer</button>
+  </p>
+
+  <h3>Struk (kasir)</h3>
+  <p>
+    <button onclick="cetakStruk()">Test Cetak Struk</button>
+    <button onclick="call('POST','/drawer',{})">Buka Laci Kasir</button>
+  </p>
+
+  <h3>Faktur (admin)</h3>
+  <p>
+    <button onclick="cetakFaktur()">Test Cetak Faktur</button>
+    <button onclick="cetakFaktur({copies: 2})">Faktur 2 salinan</button>
+  </p>
+
+  <pre id="out">Siap...</pre>
+  <p style="color:#777;font-size:12px">TelokaPrintBridge &mdash; Copyright &copy; Tatoki, Des 2026, Gorontalo, Indonesia</p>
+
+  <script>
+    const out = document.getElementById("out");
+    const base = () => document.getElementById("url").value.replace(/\/+$/, "");
+
+    async function api(method, path, body) {
+      const res = await fetch(base() + path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+      });
+      return { status: res.status, data: await res.json() };
+    }
+
+    async function call(method, path, body) {
+      out.textContent = "Mengirim...";
+      try {
+        const r = await api(method, path, body);
+        out.textContent = "HTTP " + r.status + "\n" + JSON.stringify(r.data, null, 2);
+      } catch (e) {
+        out.textContent = "Gagal terhubung ke bridge.\nPastikan TelokaPrintBridge.exe berjalan dan port benar.\n\n" + e;
+      }
+    }
+
+    function cetakStruk() {
+      call("POST", "/print", {
+        store: "TOKO CONTOH POS",
+        text: "Kopi Susu       2x  30.000\nRoti Bakar      1x  15.000\n--------------------------------\nTOTAL               45.000"
+      });
+    }
+
+    // Faktur: lebar baris diambil dari bridge (invoiceColumns) agar rapi di semua jenis printer
+    async function cetakFaktur(extra) {
+      out.textContent = "Mengirim...";
+      try {
+        const cfg = (await api("GET", "/config")).data;
+        const W = Math.min(cfg.invoiceColumns || 78, 120);
+        const hr = "-".repeat(W);
+        const nameW = Math.max(12, W - 3 - 1 - 5 - 1 - 12 - 1 - 14 - 3);
+        const row = (no, nama, qty, harga, jml) =>
+          String(no).padEnd(3) + " " + nama.padEnd(nameW).slice(0, nameW) + " " +
+          String(qty).padStart(5) + " " + harga.padStart(12) + " " + jml.padStart(14);
+        const lines = [
+          "FAKTUR PENJUALAN",
+          "No: INV-0001".padEnd(W - 20) + ("Tgl: " + new Date().toLocaleDateString("id-ID")).padStart(20),
+          "Pelanggan: Contoh Pelanggan",
+          hr,
+          row("No", "Nama Barang", "Qty", "Harga", "Jumlah"),
+          hr,
+          row(1, "Kopi Susu Gula Aren", 2, "18.000", "36.000"),
+          row(2, "Roti Bakar Coklat Keju", 1, "22.000", "22.000"),
+          hr,
+          "TOTAL:".padStart(W - 15) + "58.000".padStart(15)
+        ];
+        const r = await api("POST", "/invoice", Object.assign({ title: "Faktur INV-0001", text: lines.join("\n") }, extra));
+        out.textContent = "HTTP " + r.status + "\n" + JSON.stringify(r.data, null, 2) + "\n\nLebar baris: " + W + " kolom";
+      } catch (e) {
+        out.textContent = "Gagal: " + e;
+      }
+    }
+  </script>
+</body>
+</html>
