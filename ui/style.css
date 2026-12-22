@@ -4,7 +4,7 @@ aside{grid-row:1/3;display:flex;flex-direction:column;gap:8px;padding:10px 12px 
 #bar{grid-column:2/4;display:flex;justify-content:flex-end}
 #wc{display:flex;gap:8px;padding:6px 12px 0}
 #wc button{width:40px;height:30px;margin:0;padding:0;background:#e3f6fb;border-color:#a8d8e4}#wc button:last-child{background:#ffe3e3;border-color:#f0aaaa;color:#b01818}
-main,.side{overflow:auto;padding:4px 12px 8px;margin-bottom:42px}
+main,.side{overflow:auto;padding:4px 12px 8px;}
 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #logo{width:100%;aspect-ratio:2/1;flex:none}small{display:block;font-size:12px}#ver{align-self:center;background:#fff1a8;border:1px solid #e6c64a;border-radius:20px;padding:1px 14px;font-weight:700}
 button{font:600 14px "Segoe UI",sans-serif;color:inherit;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#fff;border:1px solid #9bd39b}
@@ -14,7 +14,6 @@ nav button.on{background:linear-gradient(#35b52c,#0d7a14);color:#fff}
 #status{margin-top:auto;text-align:center;background:linear-gradient(#f2fff2,#d6f5dc);border:1px solid #8fd39a;border-radius:16px;padding:10px}
 #status svg{width:48px;height:48px;color:#14691a;display:block;margin:auto}#status span{font-weight:700}#status b{display:block;font-size:17px}#status b::before{content:"● ";color:#1ea81e}#status.off b::before{color:#d22}
 header{display:flex;gap:12px;align-items:center;margin-bottom:10px}header>svg:first-child{width:44px;height:44px;color:#14691a}h1{font-size:23px;line-height:1.2}
-header .top{width:170px;height:64px;margin-left:auto}
 .page{display:none}.page.on{display:block}
 .card{background:#fffffff2;border:1px solid #8fd39a;border-radius:14px;overflow:hidden;margin-bottom:12px;box-shadow:0 2px 10px #2a8a3a18}
 h3{display:flex;gap:10px;align-items:center;background:linear-gradient(#eafdea,#c9f2cf);padding:9px 14px;font-size:16px}h3 svg{color:#14691a}
@@ -37,5 +36,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
 #filters .success{background:#e4f9e4}#filters .gagal{background:#ffe6e6;border-color:#f3a5a5;color:#b01818}#filters .printing{background:#e3f0ff;border-color:#9cc4f5;color:#0b3fa8}#filters button.on{background:#10811a;border-color:#10811a;color:#fff}
 ul{list-style:none;padding:0;max-height:300px;overflow:auto}#full{max-height:60vh}
 ul li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #dcefdc}ul li::before{content:"●";color:#1ea81e}li.gagal::before{color:#d22}li.printing::before{color:#2563eb}
-footer{position:fixed;left:0;right:0;bottom:0;height:42px;background:linear-gradient(#a9e6ee99,#7fd3e2);border-radius:50% 50% 0 0/22px 22px 0 0;pointer-events:none}
-footer svg{position:absolute;bottom:0;width:170px;height:68px}footer .r{right:0}
+
+body{background:linear-gradient(#ffffff40,#ffffff14),url(kolam.jpg) center bottom/cover no-repeat}
+aside{margin:8px 0 8px 8px;padding-bottom:10px;background:#f4fffbd9;border:1px solid #ffffff;border-radius:18px}
+header{background:#f7fffced;border-radius:14px;padding:6px 14px}
