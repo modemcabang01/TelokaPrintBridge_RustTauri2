@@ -5,6 +5,10 @@ description = "TelokaPrintBridge - Local Print Bridge"
 authors = ["Tatoki"]
 edition = "2021"
 
+[[bin]]
+name = "teloka-print-bridge"
+path = "src/main.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

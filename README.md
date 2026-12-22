@@ -86,3 +86,27 @@ git push origin v0.9.3
 Workflow akan mengunggah installer NSIS `.exe` dan MSI `.msi` ke release tag tersebut.
 
 **Catatan:** GitHub Actions melakukan proses compile. Status berhasil/gagal tetap ditentukan oleh hasil workflow. Paket source ini belum diklaim sebagai build produksi yang sudah lolos pengujian printer fisik. Jika workflow gagal, buka log step yang merah untuk melihat error compile atau dependency.
+
+
+## Perbaikan error "no targets specified in the manifest"
+
+Workflow terbaru mencari `Cargo.toml` secara rekursif, lalu memastikan `src/main.rs` berada di folder project yang sama. Ini membantu bila repository memiliki folder pembungkus tambahan.
+
+Struktur project yang benar:
+```text
+TelokaPrintBridge-Tauri/
+├── Cargo.toml
+├── build.rs
+├── tauri.conf.json
+├── src/
+│   ├── main.rs
+│   ├── bridge.rs
+│   ├── config.rs
+│   └── printer.rs
+├── ui/
+└── .github/
+    └── workflows/
+        └── build-windows.yml
+```
+
+Jika GitHub masih menjalankan workflow lama yang berisi `cargo build --verbose`, buka `.github/workflows` dan nonaktifkan/hapus workflow lama tersebut. Jalankan workflow **Build TelokaPrintBridge Windows x64** yang baru.
