@@ -1,0 +1,15 @@
+name: Build Tauri App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+# Tambahkan baris di bawah ini agar Action bisa membuat Release
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    # ... lanjutkan konfigurasi jobs Anda di sini
