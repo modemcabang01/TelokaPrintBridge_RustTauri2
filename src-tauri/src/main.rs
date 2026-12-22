@@ -30,28 +30,41 @@ impl App {
         if let Err(e) = config::save(&self.path, &c) { self.log("gagal", format!("Gagal menulis config.ini: {e}")); }
         *self.cfg.lock().unwrap() = c;
     }
-    fn send(&self, c: &Cfg, data: &[u8]) -> Result<(), String> {
-        if s(c, "connType") == "LAN" { printer::lan(s(c, "lanHost"), n(c, "lanPort") as u16, data) }
-        else { printer::usb(s(c, "usbPrinter"), data) }
+    /// Mengirim data; mengembalikan tujuan yang berhasil.
+    fn send(&self, c: &Cfg, data: &[u8], target: &str) -> Result<String, String> {
+        let lan = s(c, "connType") == "LAN" || !config::is_cashier(target);
+        if !lan { return printer::usb(s(c, "usbPrinter"), data).map(|_| s(c, "usbPrinter").to_string()); }
+        let mut last = String::new();
+        for (_, host, port) in config::pick(c, target)? {
+            match printer::lan(&host, port, data) {
+                Ok(()) => return Ok(format!("{host}:{port}")),
+                Err((sent, e)) => {
+                    if sent { return Err(e); }
+                    self.log("gagal", e.clone());
+                    last = e;
+                }
+            }
+        }
+        Err(last)
     }
-    fn done(&self, r: Result<(), String>, ok: String, fail: &str) -> Result<(), String> {
-        match &r { Ok(()) => self.log("success", ok), Err(e) => self.log("gagal", format!("{fail}: {e}")) }
-        r
+    fn done(&self, r: Result<String, String>, ok: String, fail: &str) -> Result<(), String> {
+        match &r { Ok(to) => self.log("success", format!("{ok} ke {to}")), Err(e) => self.log("gagal", format!("{fail}: {e}")) }
+        r.map(|_| ())
     }
     fn drawer(&self, c: &Cfg) -> Result<(), String> {
         let _g = self.print.lock().unwrap();
-        let r = self.send(c, &escpos::drawer(n(c, "drawerPin"), n(c, "pulseOn"), n(c, "pulseOff")));
+        let r = self.send(c, &escpos::drawer(n(c, "drawerPin"), n(c, "pulseOn"), n(c, "pulseOff")), "");
         self.done(r, format!("Laci terbuka (Pin {})", n(c, "drawerPin")), "Gagal buka laci")
     }
-    fn receipt(&self, c: &Cfg, store: &str, text: &str, force: bool) -> Result<(), String> {
+    fn receipt(&self, c: &Cfg, store: &str, text: &str, force: bool, target: &str) -> Result<(), String> {
         let dot = s(c, "receiptType") == "DOTPOS";
         let cols = if dot { n(c, "dotCols") } else if n(c, "paperSize") == 80 { 48 } else { 32 };
         let mut data = escpos::receipt(store, text, dot, cols as usize, b(c, "autoCut"), n(c, "paperSize"));
-        if force || b(c, "openDrawerOnPrint") { data.extend(escpos::drawer(n(c, "drawerPin"), n(c, "pulseOn"), n(c, "pulseOff"))); }
+        if force || (config::is_cashier(target) && b(c, "openDrawerOnPrint")) { data.extend(escpos::drawer(n(c, "drawerPin"), n(c, "pulseOn"), n(c, "pulseOff"))); }
         let _g = self.print.lock().unwrap();
         self.log("printing", "Mengirim struk");
-        let r = self.send(c, &data);
-        self.done(r, format!("Struk tercetak ({}, {}mm)", s(c, "connType"), n(c, "paperSize")), "Cetak struk gagal")
+        let r = self.send(c, &data, target);
+        self.done(r, format!("Struk tercetak ({}mm)", n(c, "paperSize")), "Cetak struk gagal")
     }
     fn invoice(&self, c: &Cfg, title: &str, text: &str, copies: i64) -> Result<(), String> {
         let copies = copies.clamp(1, 20);
@@ -60,12 +73,21 @@ impl App {
         let r = if s(c, "invType") == "PAGE" { printer::page(c, title, text, copies) }
             else if s(c, "invPrinter").is_empty() { Err("Nama printer faktur belum diisi".into()) }
             else { printer::usb(s(c, "invPrinter"), &escpos::escp(text, n(c, "pitch"), b(c, "nlq"), n(c, "lineSpacing"), n(c, "pageLines"), n(c, "leftMargin"), b(c, "formFeed"), copies)) };
-        self.done(r, format!("Faktur tercetak ({}, {copies} salinan)", s(c, "invType")), "Cetak faktur gagal")
+        self.done(r.map(|_| s(c, "invPrinter").to_string()), format!("Faktur tercetak ({}, {copies} salinan)", s(c, "invType")), "Cetak faktur gagal")
     }
     fn test(&self, what: &str) {
-        let c = self.cfg();
+        let mut c = self.cfg();
+        if let Some(t) = what.strip_prefix("lan:").and_then(|i| config::targets(&c).into_iter().nth(i.parse().ok()?)) {
+            c.insert("connType".into(), json!("LAN"));
+            c.insert("openDrawerOnPrint".into(), json!(false));
+            c.insert("lanPrinters".into(), json!(config::join(std::slice::from_ref(&t))));
+            let label = if t.0.is_empty() { "PRINTER LAN".to_string() } else { t.0.to_uppercase() };
+            let _ = self.receipt(&c, &format!("TEST {label}"), &format!("{}:{}\nPrinter siap.", t.1, t.2), false, &t.0);
+            return;
+        }
+        if what.starts_with("lan:") { return; }
         let _ = match what {
-            "print" => self.receipt(&c, "TEST PRINT POS", "Item A          1x  15.000\n--------------------------------\nTOTAL               15.000", false),
+            "print" => self.receipt(&c, "TEST PRINT POS", "Item A          1x  15.000\n--------------------------------\nTOTAL               15.000", false, ""),
             "invoice" => self.invoice(&c, "Test Faktur", "FAKTUR PENJUALAN\nNo: INV-0001\nPelanggan: Contoh Pelanggan\n----------------------------------------\nKopi Susu Gula Aren      2       36.000\nRoti Bakar Coklat Keju   1       22.000\n----------------------------------------\nTOTAL                            58.000", 1),
             _ => self.drawer(&c),
         };
@@ -100,7 +122,7 @@ fn handle(app: &Shared, mut req: tiny_http::Request) {
     let path = req.url().split('?').next().unwrap_or("").trim_end_matches('/').to_lowercase();
     let (code, body) = if !ok_origin {
         *app.rejected.lock().unwrap() = origin.clone();
-        app.log("skipped", format!("Origin ditolak: {origin}"));
+        app.log("gagal", format!("Origin ditolak: {origin}"));
         (403, json!({"ok": false, "error": format!("Origin tidak diizinkan: {origin}")}).to_string())
     } else if method == "OPTIONS" {
         (204, String::new())
@@ -133,9 +155,19 @@ fn route(app: &Shared, mut c: Cfg, method: &str, path: &str, body: &str) -> Resu
     Ok(Some(match (method, path) {
         ("GET", "" | "/ping") => json!({"ok": true, "name": "TelokaPrintBridge", "version": env!("CARGO_PKG_VERSION"), "copyright": "Copyright © Tatoki, Des 2026, Gorontalo, Indonesia"}),
         ("GET", "/config") => config::view(&c),
-        ("GET", "/printers") => json!({"ok": true, "printers": printer::list()}),
+        ("GET", "/printers") => json!({"ok": true, "printers": printer::list(), "lan": config::targets(&c).into_iter().map(|x| x.0).filter(|x| !x.is_empty()).collect::<Vec<_>>()}),
         ("POST", "/config") => {
-            config::apply(&mut c, &parse()?, false);
+            let o = parse()?;
+            let old = config::targets(&c);
+            config::apply(&mut c, &o, false);
+            // klien lama mengirim lanHost/lanPort: ubah printer pertama saja
+            if !o.contains_key("lanPrinters") && (o.contains_key("lanHost") || o.contains_key("lanPort")) {
+                let mut list = old;
+                let name = list.first().map(|x| x.0.clone()).unwrap_or_default();
+                let first = (name, s(&c, "lanHost").to_string(), n(&c, "lanPort") as u16);
+                if list.is_empty() { list.push(first) } else { list[0] = first }
+                c.insert("lanPrinters".into(), json!(config::join(&list)));
+            }
             config::check(&c).map_err(|e| (400, e))?;
             config::sanitize(&mut c);
             app.store(c.clone());
@@ -145,13 +177,19 @@ fn route(app: &Shared, mut c: Cfg, method: &str, path: &str, body: &str) -> Resu
         ("POST", "/print" | "/invoice" | "/drawer") => {
             let o = if path == "/drawer" && body.trim().is_empty() { Cfg::new() } else { parse()? };
             config::apply(&mut c, &o, false);
+            if !o.contains_key("lanPrinters") && (o.contains_key("lanHost") || o.contains_key("lanPort")) {
+                let one = (String::new(), s(&c, "lanHost").to_string(), n(&c, "lanPort") as u16);
+                c.insert("lanPrinters".into(), json!(config::join(&[one])));
+            }
             config::sanitize(&mut c);
             let get = |k: &str, d: &str| o.get(k).and_then(Value::as_str).unwrap_or(d).to_string();
             match path {
                 "/drawer" => { app.drawer(&c).map_err(fail)?; json!({"ok": true}) }
                 "/print" => {
                     let force = matches!(o.get("openDrawer"), Some(Value::Bool(true))) || matches!(get("openDrawer", "").as_str(), "1" | "true");
-                    app.receipt(&c, &get("store", "STRUK KASIR"), &get("text", ""), force).map_err(fail)?;
+                    let target = get("printer", "").trim().to_string();
+                    if !config::is_cashier(&target) { config::pick(&c, &target).map_err(|e| (400, e))?; }
+                    app.receipt(&c, &get("store", "STRUK KASIR"), &get("text", ""), force, &target).map_err(fail)?;
                     json!({"ok": true, "receiptType": s(&c, "receiptType").to_lowercase(), "connType": s(&c, "connType"), "paperSize": n(&c, "paperSize")})
                 }
                 _ => {
@@ -205,8 +243,14 @@ async fn save(handle: AppHandle, cfg: Cfg) {
 #[tauri::command]
 async fn action(handle: AppHandle, what: String) {
     match what.as_str() {
-        "hide" => { if let Some(w) = handle.get_webview_window("main") { let _ = w.hide(); } }
-        "exit" => handle.exit(0),
+        "min" | "max" | "close" => if let Some(w) = handle.get_webview_window("main") {
+            let _ = match what.as_str() {
+                "min" => w.minimize(),
+                "close" => w.hide(),
+                _ if w.is_maximized().unwrap_or(false) => w.unmaximize(),
+                _ => w.maximize(),
+            };
+        },
         _ => handle.state::<Shared>().test(&what),
     }
 }

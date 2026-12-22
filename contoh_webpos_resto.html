@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contoh WebPos Teloka Resto</title>
+<style>body{font:15px sans-serif;max-width:560px;margin:20px auto;padding:0 12px}label{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ddd}input[type=number]{width:70px}button{padding:10px 16px;margin:10px 6px 0 0}pre{white-space:pre-wrap;background:#f3f3f3;padding:10px}</style>
+<h2>Teloka Resto</h2>
+<p>Bridge <input id="url" value="http://127.0.0.1:8085"> Meja <input id="meja" value="5" size="3"></p>
+<div id="menu"></div>
+<button id="kirim">Kirim pesanan ke Bar & Dapur</button><button id="struk">Cetak struk kasir</button>
+<pre id="out">Atur printer bernama "bar" dan "dapur" di Teloka PrintBridge.</pre>
+<script>
+const MENU = [ // station menentukan printer tujuan
+  { nama: 'Nasi Goreng', harga: 25000, station: 'dapur' },
+  { nama: 'Ayam Bakar', harga: 30000, station: 'dapur' },
+  { nama: 'Es Teh Manis', harga: 6000, station: 'bar' },
+  { nama: 'Kopi Susu', harga: 18000, station: 'bar' }
+];
+const $ = id => document.getElementById(id);
+MENU.forEach((m, i) => $('menu').insertAdjacentHTML('beforeend',
+  `<label>${m.nama} (${m.station}) <input type="number" min="0" value="1" id="q${i}"></label>`));
+const pesanan = () => MENU.map((m, i) => ({ ...m, qty: +$('q' + i).value })).filter(m => m.qty > 0);
+const rp = n => n.toLocaleString('id-ID');
+const log = t => $('out').textContent += '\n' + t;
+
+async function cetak(body) {
+  const res = await fetch($('url').value + '/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error);
+}
+$('kirim').onclick = async () => {
+  for (const station of ['bar', 'dapur']) {
+    const items = pesanan().filter(m => m.station === station);
+    if (!items.length) continue;
+    const text = [`Meja: ${$('meja').value}`, new Date().toLocaleString('id-ID'), '--------------------------------',
+      ...items.map(m => `${m.qty} x ${m.nama}`)].join('\n');
+    // Setiap station dikirim terpisah, jadi bar tetap tercetak walau dapur mati
+    try { await cetak({ printer: station, store: 'PESANAN ' + station.toUpperCase(), text }); log(station + ': terkirim'); }
+    catch (e) { log(station + ': GAGAL, ' + e.message); }
+  }
+};
+$('struk').onclick = async () => {
+  const items = pesanan(), total = items.reduce((s, m) => s + m.qty * m.harga, 0);
+  const text = [...items.map(m => `${m.nama}\n  ${m.qty} x ${rp(m.harga)} = ${rp(m.qty * m.harga)}`), '--------------------------------', 'TOTAL: ' + rp(total)].join('\n');
+  try { await cetak({ store: 'TELOKA RESTO', text }); log('struk: tercetak'); }
+  catch (e) { log('struk: GAGAL, ' + e.message); }
+};
+</script>
+</html>

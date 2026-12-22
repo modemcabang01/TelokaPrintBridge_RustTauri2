@@ -40,11 +40,12 @@ pub fn usb(name: &str, data: &[u8]) -> Result<(), String> {
         result
     }
 }
-pub fn lan(host: &str, port: u16, data: &[u8]) -> Result<(), String> {
-    let addr = (host, port).to_socket_addrs().ok().and_then(|mut a| a.find(|x| x.is_ipv4())).ok_or(format!("Alamat printer LAN tidak valid: {host}"))?;
-    let mut t = TcpStream::connect_timeout(&addr, Duration::from_secs(4)).map_err(|_| format!("Printer LAN {host}:{port} tidak merespons (timeout/ditolak)"))?;
+/// Err(true, ..) berarti sudah tersambung: jangan pindah printer agar tidak cetak dobel.
+pub fn lan(host: &str, port: u16, data: &[u8]) -> Result<(), (bool, String)> {
+    let addr = (host, port).to_socket_addrs().ok().and_then(|mut a| a.find(|x| x.is_ipv4())).ok_or((false, format!("Alamat printer LAN tidak valid: {host}")))?;
+    let mut t = TcpStream::connect_timeout(&addr, Duration::from_secs(4)).map_err(|_| (false, format!("Printer LAN {host}:{port} tidak merespons")))?;
     t.set_write_timeout(Some(Duration::from_secs(5))).ok();
-    t.write_all(data).map_err(|e| format!("Koneksi ke printer LAN terputus: {e}"))?;
+    t.write_all(data).map_err(|e| (true, format!("Koneksi ke {host}:{port} terputus: {e}")))?;
     t.shutdown(std::net::Shutdown::Write).ok();
     std::thread::sleep(Duration::from_millis(150));
     Ok(())

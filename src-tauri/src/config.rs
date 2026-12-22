@@ -3,7 +3,7 @@ use serde_json::{json, Map, Value};
 use std::{fs, path::PathBuf};
 pub type Cfg = Map<String, Value>;
 // (seksi, kunci ini, kunci json, bawaan)
-const F: &str = "Server,HttpPort,httpPort,8085;Server,BindAddress,bindAddress,127.0.0.1;Server,AllowedOrigins,allowedOrigins,;Printer,ReceiptType,receiptType,THERMAL;Printer,ConnType,connType,USB;Printer,UsbPrinter,usbPrinter,POS-58;Printer,LanHost,lanHost,192.168.1.100;Printer,LanPort,lanPort,9100;Printer,DotCols,dotCols,40;Paper,PaperSize,paperSize,58;Paper,AutoCut,autoCut,false;Drawer,OpenOnPrint,openDrawerOnPrint,true;Drawer,Pin,drawerPin,2;Drawer,PulseOn,pulseOn,25;Drawer,PulseOff,pulseOff,250;Invoice,Type,invType,PAGE;Invoice,Printer,invPrinter,;Invoice,Pitch,pitch,10;Invoice,NLQ,nlq,true;Invoice,LineSpacing,lineSpacing,6;Invoice,PageLines,pageLines,0;Invoice,LeftMargin,leftMargin,0;Invoice,FormFeed,formFeed,true;Invoice,Paper,paper,A4;Invoice,PaperWidthMm,paperWidthMm,210;Invoice,PaperHeightMm,paperHeightMm,297;Invoice,Landscape,landscape,false;Invoice,Font,font,Courier New;Invoice,FontPt,fontSize,10;Invoice,MarginMm,margin,10;App,StartToTray,startToTray,false";
+const F: &str = "Server,HttpPort,httpPort,8085;Server,BindAddress,bindAddress,127.0.0.1;Server,AllowedOrigins,allowedOrigins,;Printer,ReceiptType,receiptType,THERMAL;Printer,ConnType,connType,USB;Printer,UsbPrinter,usbPrinter,POS-58;Printer,LanHost,lanHost,192.168.1.100;Printer,LanPort,lanPort,9100;Printer,LanPrinters,lanPrinters,;Printer,DotCols,dotCols,40;Paper,PaperSize,paperSize,58;Paper,AutoCut,autoCut,false;Drawer,OpenOnPrint,openDrawerOnPrint,true;Drawer,Pin,drawerPin,2;Drawer,PulseOn,pulseOn,25;Drawer,PulseOff,pulseOff,250;Invoice,Type,invType,PAGE;Invoice,Printer,invPrinter,;Invoice,Pitch,pitch,10;Invoice,NLQ,nlq,true;Invoice,LineSpacing,lineSpacing,6;Invoice,PageLines,pageLines,0;Invoice,LeftMargin,leftMargin,0;Invoice,FormFeed,formFeed,true;Invoice,Paper,paper,A4;Invoice,PaperWidthMm,paperWidthMm,210;Invoice,PaperHeightMm,paperHeightMm,297;Invoice,Landscape,landscape,false;Invoice,Font,font,Courier New;Invoice,FontPt,fontSize,10;Invoice,MarginMm,margin,10;App,StartToTray,startToTray,false";
 fn fields() -> impl Iterator<Item = [&'static str; 4]> {
     F.split(';').map(|f| { let mut p = f.splitn(4, ','); [(); 4].map(|_| p.next().unwrap()) })
 }
@@ -57,6 +57,13 @@ pub fn sanitize(c: &mut Cfg) {
     if s(c, "font").is_empty() { c.insert("font".into(), json!("Courier New")); }
     let o = s(c, "allowedOrigins").replace('"', "").split(',').map(|x| x.trim().trim_end_matches('/')).filter(|x| !x.is_empty()).collect::<Vec<_>>().join(",");
     c.insert("allowedOrigins".into(), json!(o));
+    let mut list = targets(c);
+    if list.is_empty() && !s(c, "lanHost").is_empty() { list.push((String::new(), s(c, "lanHost").to_string(), n(c, "lanPort") as u16)); }
+    if let Some((_, h, p)) = list.iter().find(|x| is_cashier(&x.0)).or(list.first()) {
+        c.insert("lanHost".into(), json!(h));
+        c.insert("lanPort".into(), json!(p));
+    }
+    c.insert("lanPrinters".into(), json!(join(&list)));
 }
 pub fn save(path: &PathBuf, c: &Cfg) -> std::io::Result<()> {
     let (mut out, mut last) = (String::from("; TelokaPrintBridge - Copyright (c) Tatoki, Des 2026, Gorontalo, Indonesia\r\n"), "");
@@ -111,4 +118,26 @@ pub fn view(c: &Cfg) -> Value {
     v.remove("landscape");
     v.extend([("ok".into(), json!(true)), ("version".into(), json!(env!("CARGO_PKG_VERSION"))), ("receiptColumns".into(), json!(cols)), ("invoiceColumns".into(), json!(ic)), ("invoiceLines".into(), json!(il))]);
     Value::Object(v)
+}
+/// Daftar printer LAN, format "nama|host:port,nama|host:port" (nama boleh kosong).
+pub type Target = (String, String, u16);
+pub fn targets(c: &Cfg) -> Vec<Target> {
+    s(c, "lanPrinters").split(',').filter_map(|item| {
+        let (name, addr) = item.split_once('|').unwrap_or(("", item));
+        let (host, port) = addr.rsplit_once(':').unwrap_or((addr, "9100"));
+        let host = host.trim();
+        (!host.is_empty()).then(|| (name.trim().to_string(), host.to_string(), port.trim().parse().ok().filter(|p| *p > 0).unwrap_or(9100)))
+    }).collect()
+}
+pub fn join(list: &[Target]) -> String {
+    list.iter().map(|(n, h, p)| format!("{n}|{h}:{p}")).collect::<Vec<_>>().join(",")
+}
+pub fn is_cashier(name: &str) -> bool { name.is_empty() || name.eq_ignore_ascii_case("kasir") }
+/// Printer yang dituju. Nama yang tidak dikenal ditolak agar tiket tidak salah cetak.
+pub fn pick(c: &Cfg, target: &str) -> Result<Vec<Target>, String> {
+    let all = targets(c);
+    let found: Vec<Target> = all.iter().filter(|x| if is_cashier(target) { is_cashier(&x.0) } else { x.0.eq_ignore_ascii_case(target) }).cloned().collect();
+    if !found.is_empty() { Ok(found) }
+    else if target.is_empty() && !all.is_empty() { Ok(all) }
+    else { Err(format!("Printer LAN \"{target}\" belum diatur")) }
 }
