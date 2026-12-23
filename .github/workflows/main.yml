@@ -16,6 +16,6 @@ jobs:
         with:
           name: TelokaPrintBridge-windows-x64
           path: |
-            src-tauri/target/x86_64-pc-windows-msvc/release/teloka-print-bridge.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/TelokaPrintBridge_v0.9.4.exe
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
           if-no-files-found: error
