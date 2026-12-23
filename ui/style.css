@@ -8,7 +8,7 @@ main,.side{overflow:auto;padding:4px 12px 8px;}
 svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #logo{width:100%;aspect-ratio:2/1;flex:none}small{display:block;font-size:12px}#ver{align-self:center;background:#fff1a8;border:1px solid #e6c64a;border-radius:20px;padding:1px 14px;font-weight:700}
 button{font:600 14px "Segoe UI",sans-serif;color:inherit;cursor:pointer;display:flex;justify-content:center;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#fff;border:1px solid #9bd39b}
-:focus-visible{outline:3px solid #2563eb}
+
 nav button{width:100%;justify-content:flex-start;background:none;border-color:transparent;padding:10px 16px;font-size:15px}
 nav button.on{background:linear-gradient(#35b52c,#0d7a14);color:#fff}
 #status{margin-top:auto;text-align:center;background:linear-gradient(#f2fff2,#d6f5dc);border:1px solid #8fd39a;border-radius:16px;padding:10px}
@@ -40,3 +40,65 @@ ul li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #dcefdc}ul li::
 body{background:linear-gradient(#ffffff40,#ffffff14),url(kolam.jpg) center bottom/cover no-repeat}
 aside{margin:8px 0 8px 8px;padding-bottom:10px;background:#f4fffbd9;border:1px solid #ffffff;border-radius:18px}
 header{background:#f7fffced;border-radius:14px;padding:6px 14px}
+
+/* State hover / active / focus, mengikuti referensi */
+button,input,select,textarea,summary,.seg label,.chk,.card,nav button{transition:background-color .14s,border-color .14s,color .14s,box-shadow .14s,transform .09s}
+:focus-visible{outline:none;box-shadow:0 0 0 3px #15803d55}
+.card:hover{border-color:#4cb05c;box-shadow:0 4px 14px #0f2e1226}
+
+button:hover{background:#dcfce7;border-color:#16a34a;color:#15803d}
+button:active{background:#bbf7d0;transform:scale(.95)}
+button:focus-visible{border-color:#15803d}
+
+.out:hover{background:#15803d;border-color:#14532d;color:#fff;box-shadow:0 3px 8px #15803d38}
+.out:active{background:#14532d;color:#fff}
+
+#wc button:hover{background:#e2e8f0;border-color:#64748b;color:#0f172a;transform:translateY(-1px)}
+#wc button:active{transform:scale(.94)}
+#wc button:last-child:hover{background:#dc2626;border-color:#b91c1c;color:#fff}
+#wc button:last-child:active{background:#991b1b}
+
+nav button:hover{background:#dcfce7;border-color:#86efac;color:#14532d;transform:translateX(2px)}
+nav button:active{transform:scale(.98)}
+nav button.on{box-shadow:0 3px 10px #15803d47}
+nav button.on:hover{background:linear-gradient(135deg,#15803d,#166534);border-color:#14532d;color:#fff}
+nav button:focus-visible{border-color:#15803d;box-shadow:0 0 0 3px #15803d55}
+
+.lan .del:hover{background:#dc2626;border-color:#b91c1c;color:#fff}
+.lan .del:active{background:#991b1b}
+.lan .del:focus-visible{box-shadow:0 0 0 3px #dc262640}
+.lan{border-radius:10px;padding:2px}.lan:hover,.lan:focus-within{background:#effbf0}
+
+#filters button:hover{filter:brightness(.94);transform:translateY(-1px)}
+#filters button:active{transform:scale(.95)}
+#filters button.on:hover{color:#fff}
+
+input:not([type=checkbox],[type=radio]):hover:not(:disabled),select:hover:not(:disabled),textarea:hover{border-color:#64748b;background-color:#f8fafc}
+input:not([type=checkbox],[type=radio]):focus:not(:disabled),select:focus,textarea:focus{outline:none;border-color:#15803d;background-color:#fff;box-shadow:0 0 0 3px #15803d2e}
+input:disabled{cursor:not-allowed}
+select{cursor:pointer}
+
+input[type=checkbox]{cursor:pointer}
+input[type=checkbox]:hover{filter:brightness(.9);box-shadow:0 0 0 4px #15803d22}
+input[type=checkbox]:active{transform:scale(.9)}
+input[type=checkbox]:focus-visible{box-shadow:0 0 0 3px #15803d66}
+.chk{cursor:pointer;border-radius:8px;padding:3px 8px;margin-left:-8px;width:fit-content}
+.chk:hover{background:#ecfdf5}
+
+.seg label{cursor:pointer}
+.seg label:hover:not(:has(:checked)){border-color:#15803d;background:#f0fdf4;color:#15803d}
+.seg label:has(:checked):hover{background:#166534}
+.seg label:active{transform:scale(.98)}
+.seg label:has(:focus-visible){box-shadow:0 0 0 3px #15803d55}
+
+summary{border-radius:6px;padding:2px 4px}
+summary:hover{background:#dcfce7;color:#15803d}
+summary:active{background:#bbf7d0}
+ul li:hover{background:#f0fdf4}
+
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:99px;border:2px solid #f1f5f9}
+::-webkit-scrollbar-thumb:hover{background:#64748b}
+::-webkit-scrollbar-thumb:active{background:#475569}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
